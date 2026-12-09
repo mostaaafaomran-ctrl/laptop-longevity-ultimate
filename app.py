@@ -892,6 +892,9 @@ async def scan(age_years: str = Form(""), hours: str = Form(""), habit: str = Fo
                      "المتصفح مش بيوصّل سعة البطارية أو Wear القرص أو الحرارة. "
                      "للفحص الكامل: شغّل python app.py على اللابتوب، أو ارفع battery-report.html "
                      "و dxdiag.txt من الإعدادات المتقدمة.")
+        if spec.get("ram_gb"):
+            extra.append("المتصفح بيقول الرامات 8GB كحد أقصى: لو جهازك فيه أكتر، اكتب الرقم الصح في "
+                         "«الرامات (GB)» جوه الإعدادات المتقدمة قبل الفحص.")
     elif platform.system() == "Windows":
         bat, spec = await run_in_threadpool(collect_windows)
     else:
