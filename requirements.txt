@@ -1,0 +1,9 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+psutil>=5.9
+wmi>=1.5.1; sys_platform == "win32"
+numpy>=1.26
+pandas>=2.0
+matplotlib>=3.8
+mangum>=0.17.0

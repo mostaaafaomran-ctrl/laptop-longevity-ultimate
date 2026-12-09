@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laptop Longevity Master</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ───────── Design tokens ───────── */
+:root{
+  --bg:#080c15;--bg2:#0d1424;--surf:rgba(255,255,255,.035);--surf2:rgba(255,255,255,.06);
+  --line:rgba(148,163,184,.16);--line2:rgba(148,163,184,.28);
+  --pri:#4c8dff;--pri2:#2dd4bf;--gold:#f5b942;
+  --ok:#34d399;--warn:#f5b942;--crit:#f87171;
+  --tx:#e8edf6;--mut:#8b97ad;--r:18px;--ease:cubic-bezier(.22,.8,.2,1)
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Cairo,Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--pri2);outline-offset:3px;border-radius:8px}
+::selection{background:#4c8dff55}
+
+/* ───────── Animated backdrop (GPU-friendly: transform/opacity only) ───────── */
+.aurora{position:fixed;inset:0;z-index:-2;overflow:hidden;background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.aurora i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;will-change:transform;opacity:.5}
+.aurora i:nth-child(1){background:radial-gradient(closest-side,rgba(76,141,255,.30),transparent);top:-30vmax;right:-18vmax;animation:drift1 24s ease-in-out infinite alternate}
+.aurora i:nth-child(2){background:radial-gradient(closest-side,rgba(45,212,191,.20),transparent);bottom:-34vmax;left:-20vmax;animation:drift2 30s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate3d(-9vmax,7vmax,0) scale(1.12)}}
+@keyframes drift2{to{transform:translate3d(10vmax,-8vmax,0) scale(1.1)}}
+.aurora:after{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;opacity:.22;-webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 10%,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0%,#000 10%,transparent 70%)}
+
+/* ───────── Nav ───────── */
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(8,12,21,.62);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;justify-content:space-between;align-items:center;max-width:1180px;margin:auto;padding:12px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-family:Inter,sans-serif;font-weight:800;letter-spacing:.08em;font-size:14px;direction:ltr}
+.logo b{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#06101e;font-size:14px}
+.pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);padding:6px 14px;border-radius:99px;background:var(--surf);border:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--crit)}
+.dot.on{background:var(--ok);animation:ping 2.2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%,100%{box-shadow:0 0 0 9px rgba(52,211,153,0)}}
+
+main{max-width:1180px;margin:auto;padding:0 20px 70px}
+
+/* ───────── Hero ───────── */
+.hero{text-align:center;padding:54px 0 30px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:12px;font-weight:700;color:var(--pri2);padding:6px 14px;border-radius:99px;border:1px solid rgba(45,212,191,.3);background:rgba(45,212,191,.07);margin-bottom:20px}
+h1{font-weight:800;font-size:clamp(32px,5.6vw,60px);line-height:1.25;background:linear-gradient(100deg,#fff 15%,#b9d2ff 45%,var(--pri2) 85%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s ease-in-out infinite alternate}
+@keyframes shine{to{background-position:100% 0}}
+.hero p{color:var(--mut);max-width:660px;margin:16px auto 28px;line-height:2}
+.stack{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:26px;direction:ltr}
+.chip{font:600 12px Inter,sans-serif;padding:6px 13px;border-radius:9px;background:var(--surf);border:1px solid var(--line);color:#c4cee2;transition:.25s var(--ease)}
+.chip:hover{transform:translateY(-3px);border-color:var(--pri);color:#fff}
+
+/* ───────── Buttons ───────── */
+.cta{position:relative;isolation:isolate;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:17px;color:#fff;padding:16px 42px;border-radius:16px;background:linear-gradient(135deg,#3b7bf0,#2b63d6);box-shadow:0 12px 34px -10px rgba(76,141,255,.7);transition:transform .3s var(--ease),box-shadow .3s}
+.cta:hover{transform:translateY(-3px);box-shadow:0 18px 44px -10px rgba(76,141,255,.85)}
+.cta:active{transform:translateY(0) scale(.98)}
+.cta:disabled{opacity:.85;cursor:wait;transform:none}
+.sp{width:16px;height:16px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;display:inline-block;animation:rot .8s linear infinite;vertical-align:middle;margin-inline-start:10px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.btn{font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:10px 20px;border-radius:12px;border:1px solid var(--line2);background:var(--surf2);color:var(--tx);transition:.25s var(--ease)}
+.btn:hover:not(:disabled){border-color:var(--pri);background:rgba(76,141,255,.14);transform:translateY(-2px)}
+.btn.pri{background:linear-gradient(135deg,#3b7bf0,#2b63d6);border-color:transparent}
+.btn:disabled{opacity:.6;cursor:wait}
+.link{background:none;border:0;color:var(--pri2);cursor:pointer;font:inherit;margin-top:20px;font-size:14px;font-weight:600}
+.link:hover{text-decoration:underline}
+#phase{min-height:22px;margin-top:14px;font-size:13px;color:var(--mut)}
+
+/* ───────── Surfaces ───────── */
+.g{background:var(--surf);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.rise{opacity:0;transform:translateY(24px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:calc(var(--i,0)*70ms)}
+.rise.show{opacity:1;transform:none}
+#adv{display:none;margin-top:20px;text-align:right}#adv.open{display:block;animation:in .5s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(-10px)}}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+label.f{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:6px}
+input,select{background:#0a1120;border:1px solid var(--line2);color:var(--tx);border-radius:11px;padding:10px;font:inherit;font-size:14px;outline:none;transition:.2s}
+input:focus,select:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(76,141,255,.2)}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:20px 10px;border:1.5px dashed rgba(76,141,255,.5);border-radius:15px;cursor:pointer;text-align:center;font-size:13px;transition:.3s var(--ease)}
+.drop:hover,.drop.over{border-color:var(--pri2);background:rgba(45,212,191,.07);transform:translateY(-2px)}
+.drop.has{border-style:solid;border-color:var(--ok);background:rgba(52,211,153,.06)}
+.drop i{font-style:normal;font-size:28px}
+
+/* ───────── Results ───────── */
+#res{display:none;margin-top:10px;scroll-margin-top:70px}
+.top{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:stretch}
+.gauge{position:relative;width:200px;height:200px;margin:auto}
+.gauge svg{overflow:visible}
+.ticks{transform-origin:60px 60px}
+.kp{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;transition:.3s var(--ease)}
+.kp:hover{border-color:var(--line2);transform:translateY(-3px)}
+.kp small{color:var(--mut);font-size:12px}.kp b{display:block;font:800 24px Inter,Cairo,sans-serif;margin-top:4px}
+h2{font-size:17px;font-weight:800;margin:36px 0 14px;display:flex;align-items:center;gap:10px}
+h2:before{content:"";width:4px;height:20px;border-radius:4px;background:linear-gradient(var(--pri),var(--pri2))}
+.cd{--k:var(--ok);padding:16px;border-radius:16px;background:var(--surf);border:1px solid var(--line);position:relative;overflow:hidden;transition:transform .35s var(--ease),border-color .3s}
+.cd:before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--k);opacity:.9}
+.cd:hover{transform:translateY(-5px);border-color:color-mix(in srgb,var(--k) 55%,transparent)}
+.cd.warn{--k:var(--warn)}.cd.crit{--k:var(--crit)}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;border-radius:9px;background:var(--k);transition:width 1.4s var(--ease)}
+.bd{font-size:11px;font-weight:800;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--k) 18%,transparent);color:var(--k)}
+.rk{display:grid;grid-template-columns:200px 1fr 160px;gap:16px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);--k:var(--ok)}
+.rk:last-child{border:0}
+.rk.warn{--k:var(--warn)}.rk.crit{--k:var(--crit)}.rk .bar{margin:0;height:8px}
+.ev{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.ev:last-child{border:0}
+.tag{font-size:11px;padding:2px 10px;border-radius:99px;font-weight:800}.tag.r{background:rgba(52,211,153,.14);color:var(--ok)}.tag.e{background:rgba(245,185,66,.14);color:var(--warn)}
+.ck{display:flex;gap:12px;padding:14px;border-radius:14px;background:var(--surf);border:1px solid var(--line);cursor:pointer;transition:.25s var(--ease)}
+.ck:hover{border-color:var(--pri);transform:translateY(-2px)}.ck input{accent-color:var(--pri);width:18px;height:18px;margin-top:3px}
+.ck.done{opacity:.5}.ck.done b{text-decoration:line-through}
+
+/* ───────── Data lab ───────── */
+.mcgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.tabs{display:flex;gap:6px;margin:18px 0 12px;flex-wrap:wrap}
+.tab{font:700 13px Cairo;padding:7px 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;transition:.25s}
+.tab.on{background:rgba(76,141,255,.16);border-color:var(--pri);color:#fff}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--surf2);color:var(--mut);font-weight:700;padding:10px 12px;text-align:right;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);white-space:nowrap}
+tbody tr{transition:.2s}tbody tr:hover{background:var(--surf)}
+.imgs{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:6px}
+.imgs img{width:100%;height:auto;border-radius:14px;border:1px solid var(--line);display:block;opacity:0;transform:scale(.97);animation:pop .7s var(--ease) forwards;animation-delay:calc(var(--i,0)*120ms)}
+@keyframes pop{to{opacity:1;transform:none}}
+.ltr{direction:ltr;text-align:left}
+
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-height:2}
+
+@media(max-width:820px){.top{grid-template-columns:1fr}.g4,.mcgrid{grid-template-columns:repeat(2,1fr)}.rk{grid-template-columns:1fr;gap:8px}.imgs{grid-template-columns:1fr}.top .g2{grid-template-columns:repeat(2,1fr)!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.rise{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i></div>
+<nav><div class="nav-in"><span class="logo"><b>L</b>LAPTOP LONGEVITY MASTER</span><span class="pill" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="st">جارٍ الاتصال بالـ Agent…</span></span></div></nav>
+<main>
+<section class="hero">
+  <span class="eyebrow rise" style="--i:0">● تحليل هندسي مبني على بيانات جهازك الفعلية</span>
+  <h1 class="rise" style="--i:1">اعرف عمر لابتوبك الحقيقي</h1>
+  <p class="rise" style="--i:2">الـ Agent المحلي بيقرا بيانات جهازك (البطارية، حالة القرص، المعالج، الرامات، الـ BIOS) ويحلّلها بنماذج هندسية ومحاكاة Monte-Carlo، ويوضّح لك أي رقم مقاس فعلًا وأي رقم تقدير.</p>
+  <div class="rise" style="--i:3"><button class="cta" id="scan">⚡ افحص جهازي الآن</button> <button class="btn" id="demo" style="margin-inline-start:10px">🧪 عرض تحليل تجريبي</button><div id="phase" aria-live="polite"></div>
+  <button class="link" id="tg">إعدادات متقدمة / رفع ملفات يدويًا ▾</button></div>
+  <div id="adv" class="g">
+    <div class="grid g2" style="margin-bottom:14px">
+      <label class="drop" id="dz-battery"><input type="file" hidden accept=".html,.htm"><i>🔋</i><b>battery-report.html</b><span data-t>اسحب الملف أو اضغط</span></label>
+      <label class="drop" id="dz-dxdiag"><input type="file" hidden accept=".txt"><i>🖥️</i><b>dxdiag.txt</b><span data-t>اسحب الملف أو اضغط</span></label>
+    </div>
+    <div class="grid g4" id="form">
+      <label class="f">عمر الجهاز (سنين)<input name="age_years" type="number" step="0.1" min="0" placeholder="من BIOS تلقائيًا"></label>
+      <label class="f">ساعات التشغيل يوميًا<input name="hours" type="number" step="0.5" min="1" max="24" placeholder="6"></label>
+      <label class="f">عادة الشحن<select name="habit"><option value="normal">عادي</option><option value="always_plugged">متوصل دايمًا</option><option value="careful">بحافظ عليه (20-80%)</option></select></label>
+      <label class="f">الغبار/التهوية<select name="dust"><option value="normal">عادي</option><option value="low">نضيف</option><option value="high">كتير غبار</option></select></label>
+      <label class="f">نوع التخزين (للرفع اليدوي)<select name="storage"><option value="ssd">SSD</option><option value="nvme">NVMe</option><option value="hdd">HDD</option></select></label>
+      <label class="f">المساحة الفاضية %<input name="free" type="number" min="0" max="100" placeholder="تلقائي"></label>
+      <label class="f">TBW المصنّع (TB)<input name="tbw" type="number" min="0" placeholder="من مواصفات الـ SSD"></label>
+      <label class="f">إجمالي الكتابة (TB)<input name="written" type="number" step="0.1" min="0" placeholder="Total Host Writes"></label>
+      <label class="f">دورات البطارية<input name="cycles" type="number" min="0" placeholder="لو مش في التقرير"></label>
+      <label class="f">عمر المعجون (سنين)<input name="paste_age_years" type="number" step="0.1" min="0" placeholder="لو اتغيّر"></label>
+      <label class="f" style="grid-column:span 2;flex-direction:row;align-items:center;gap:10px;justify-content:flex-end"><input type="checkbox" name="use_local" value="1" style="width:18px;height:18px">استخدم قياسات الجهاز مع الملفات المرفوعة</label>
+    </div>
+    <div style="text-align:center;margin-top:16px"><button class="btn pri" id="manual">تحليل الملفات المرفوعة ▸</button></div>
+  </div>
+  <div id="err" role="alert" style="color:var(--crit);font-size:14px;margin-top:14px;line-height:1.8"></div>
+  <div class="stack rise" style="--i:4"><span class="chip">Python</span><span class="chip">NumPy</span><span class="chip">Pandas</span><span class="chip">Matplotlib</span><span class="chip">FastAPI</span><span class="chip">Chart.js</span></div>
+</section>
+
+<section class="rise" id="libs" style="margin-top:34px">
+  <h2>المكتبات المستخدمة في العملي</h2>
+  <div class="g" style="line-height:2.1;font-size:14px">
+    <p><b>Python + FastAPI</b> — <code>app.py</code>: السيرفر والـ API وقراءة ملفات التشخيص ومحرك العمر الافتراضي (<code>/api/analyze</code>، <code>/api/scan</code>).</p>
+    <p><b>NumPy</b> — <code>app.py</code> (ضرب مصفوفات موزون <code>w_vec @ scores</code> وحساب المنحنى بالـ broadcasting) + <code>analytics.py — monte_carlo / mc_summary</code> (محاكاة 5,000 مرة: <code>default_rng</code>، <code>lognormal</code>، <code>percentile</code>، <code>histogram</code>) + <code>analysis.py</code> (إحصائيات وميل البطارية <code>np.polyfit</code>).</p>
+    <p><b>Pandas</b> — <code>analytics.py — frames()</code> (DataFrames للمكوّنات والأعطال والأدلة والمنحنى، <code>describe()</code>، <code>diff()</code>، <code>sort_values()</code>، <code>to_csv()</code>) + <code>analysis.py — demo_analysis()</code> (تحميل <code>data/sample_history.csv</code> بـ <code>pd.read_csv</code> و<code>groupby(status)</code>).</p>
+    <p><b>Matplotlib</b> — <code>analytics.py</code> (4 رسوم: التدهور، صحة المكوّنات، Monte-Carlo مع CDF، نوافذ الأعطال) + <code>analysis.py</code> (رسمتا التحليل التجريبي)، كلها PNG بـ base64 بنفس ألوان المشروع.</p>
+    <p style="color:var(--mut);font-size:13px">الفرق بين الملفين: <code>analytics.py</code> هو وحدة التقارير لجهاز حقيقي تم فحصه، و<code>analysis.py</code> هو وحدة التحليل التجريبي من ملف CSV جاهز — من غير أي رفع ملفات.</p>
+  </div>
+</section>
+
+<div id="res">
+  <section class="top">
+    <div class="g rise" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="gauge">
+        <svg viewBox="0 0 120 120" width="200" height="200" aria-hidden="true"><defs><linearGradient id="gg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" style="stop-color:var(--g1,#2dd4bf)"/><stop offset="1" style="stop-color:var(--g2,#4c8dff)"/></linearGradient></defs>
+        <circle class="ticks" cx="60" cy="60" r="58" fill="none" stroke="#ffffff22" stroke-width="1" stroke-dasharray="1 5"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#ffffff12" stroke-width="8"/>
+        <circle id="arc" cx="60" cy="60" r="50" fill="none" stroke="url(#gg)" stroke-width="8" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 60 60)" style="transition:stroke-dashoffset 2s cubic-bezier(.22,.8,.2,1)"/></svg>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b id="sc" style="font:800 46px Inter,sans-serif">0</b><small style="color:var(--mut)">Longevity Score</small></div>
+      </div>
+    </div>
+    <div class="g rise" style="--i:1">
+      <div class="grid g2" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kp"><small>العمر المتبقي</small><b id="rem">—</b></div>
+        <div class="kp"><small>صالح حتى</small><b id="until">—</b></div>
+        <div class="kp"><small>نسبة الثقة</small><b id="conf">—</b></div>
+        <div class="kp"><small>عمر الجهاز</small><b id="age" style="font-size:20px">—</b></div>
+      </div>
+      <div id="dev" style="color:var(--mut);font-size:13px;margin-top:14px;direction:ltr;text-align:right"></div>
+      <div id="notes" style="color:var(--warn);font-size:13px;margin-top:8px;line-height:1.9"></div>
+    </div>
+  </section>
+  <h2 class="rise">مكوّنات الجهاز</h2><div id="cards" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))"></div>
+  <h2 class="rise">مسار التدهور مقابل حد الاستبدال</h2><div class="g rise" style="height:350px"><canvas id="chart"></canvas></div>
+  <h2 class="rise">توقّع الأعطال</h2><div class="g rise" id="risks"></div>
+
+  <h2 class="rise">محاكاة Monte-Carlo <small style="color:var(--mut);font-weight:500;font-size:12px">NumPy · 5,000 محاكاة</small></h2>
+  <div class="g rise">
+    <div class="mcgrid">
+      <div class="kp"><small>تشاؤمي P10</small><b id="p10" style="color:var(--crit)">—</b></div>
+      <div class="kp"><small>الأرجح P50</small><b id="p50" style="color:var(--pri2)">—</b></div>
+      <div class="kp"><small>متفائل P90</small><b id="p90" style="color:var(--ok)">—</b></div>
+      <div class="kp"><small>احتمال عطل خلال 24 شهر</small><b id="pr24">—</b></div>
+    </div>
+    <div style="height:260px"><canvas id="mcChart"></canvas></div>
+  </div>
+
+  <h2 class="rise">معمل البيانات <small style="color:var(--mut);font-weight:500;font-size:12px">Pandas · Matplotlib</small></h2>
+  <div class="g rise" id="lab">
+    <p style="color:var(--mut);font-size:14px;line-height:2">يولّد السيرفر باستخدام Python جداول Pandas (DataFrames) وأربعة رسوم Matplotlib لنتيجة فحصك، ويمكنك تحميل التقرير كاملًا (CSV + PNG) في ملف ZIP.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="labBtn">🐍 توليد تقرير Python</button><button class="btn" id="zipBtn">⬇ تحميل ZIP</button></div>
+    <div id="labOut"></div>
+  </div>
+
+  <h2 class="rise">مصدر كل رقم <small style="color:var(--mut);font-weight:500;font-size:12px">مقاس فعلي أم تقدير</small></h2><div class="g rise" id="ev"></div>
+  <h2 class="rise">خطة إطالة العمر <small id="prog" style="color:var(--mut);font-weight:500;font-size:13px"></small></h2>
+  <div class="bar rise" style="--k:var(--pri);margin-bottom:14px"><i id="pbar" style="background:linear-gradient(90deg,var(--pri),var(--pri2))"></i></div>
+  <div id="acts" class="grid g2"></div>
+</div>
+<footer>التوقعات نماذج إحصائية مبنية على بيانات جهازك، وليست ضمانًا لموعد عطل بعينه. كل ما زادت البيانات المقاسة زادت الثقة.</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const API=(location.protocol.startsWith('http')&&location.port==='8000')?'':'http://127.0.0.1:8000';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL={ok:'#34d399',warn:'#f5b942',crit:'#f87171'},LB={ok:'ممتاز',warn:'تحذير',crit:'حرج'};
+const IC={cpu:'🧠',gpu:'🎮',ram:'💾',battery:'🔋',ssd:'🗄️',thermal:'🌡️'};
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ── Scroll reveal: IntersectionObserver (works for elements inside hidden containers too) ── */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('show');io.unobserve(e.target)}}),{threshold:.08,rootMargin:'0px 0px -40px 0px'});
+const watch=(root=document)=>root.querySelectorAll('.rise:not(.show)').forEach(e=>io.observe(e));
+watch();
+
+/* ── Agent status ── */
+fetch(API+'/api/local').then(r=>{if(!r.ok)throw 0;$('#dot').classList.add('on');$('#st').textContent='Agent متصل'}).catch(()=>{$('#st').textContent='Agent غير متصل: شغّل python app.py'});
+$('#tg').onclick=()=>$('#adv').classList.toggle('open');
+
+/* ── File drop zones ── */
+const files={battery:null,dxdiag:null};
+['battery','dxdiag'].forEach(k=>{const z=$('#dz-'+k),i=z.querySelector('input');
+ const set=f=>{if(!f)return;files[k]=f;z.classList.add('has');z.querySelector('[data-t]').textContent='✔ '+f.name};
+ i.onchange=()=>set(i.files[0]);
+ ['dragenter','dragover'].forEach(e=>z.addEventListener(e,v=>{v.preventDefault();z.classList.add('over')}));
+ ['dragleave','drop'].forEach(e=>z.addEventListener(e,v=>{v.preventDefault();z.classList.remove('over')}));
+ z.addEventListener('drop',v=>set(v.dataTransfer.files[0]))});
+
+/* ── Run analysis ── */
+let last=null,chart,mcChart,phaseT;
+const PHASES=['قراءة المعالج والرامات…','فحص حالة القرص (SMART)…','توليد تقرير البطارية…','تشغيل نموذج التحليل…','محاكاة Monte-Carlo…'];
+function phases(on){clearInterval(phaseT);const el=$('#phase');if(!on){el.textContent='';return}let i=0;el.textContent=PHASES[0];phaseT=setInterval(()=>{i=Math.min(i+1,PHASES.length-1);el.textContent=PHASES[i]},2600)}
+async function run(path,withFiles,btn,label){
+  $('#err').textContent='';const fd=new FormData();
+  $$('#form [name]').forEach(e=>{if(e.type==='checkbox'){if(e.checked)fd.append(e.name,'1')}else fd.append(e.name,e.value)});
+  if(withFiles){if(files.battery)fd.append('battery',files.battery);if(files.dxdiag)fd.append('dxdiag',files.dxdiag)}
+  btn.disabled=true;btn.innerHTML=label+'<span class="sp"></span>';phases(true);
+  try{let r;try{r=await fetch(API+path,{method:'POST',body:fd})}catch(_){throw new Error('السيرفر مش شغّال. شغّل python app.py في فولدر المشروع وسيبه مفتوح.')}
+    if(!r.ok)throw new Error('خطأ من السيرفر ('+r.status+')');render(await r.json())}
+  catch(e){$('#err').textContent='تعذّر التحليل: '+e.message}
+  phases(false);btn.disabled=false;btn.innerHTML=btn.dataset.l}
+['scan','manual'].forEach(id=>{const b=$('#'+id);b.dataset.l=b.innerHTML});
+$('#scan').onclick=()=>run('/api/scan',false,$('#scan'),'جارٍ قراءة بيانات الجهاز ');
+$('#manual').onclick=()=>run('/api/analyze',true,$('#manual'),'جارٍ التحليل ');
+$('#demo').onclick=async()=>{const b=$('#demo');$('#err').textContent='';b.disabled=true;const o=b.innerHTML;b.innerHTML='جارٍ تحميل التحليل التجريبي<span class="sp"></span>';
+  try{const r=await fetch(API+'/api/demo-analysis');if(!r.ok)throw 0;render(await r.json())}
+  catch(e){$('#err').textContent='تعذّر التحليل التجريبي: تأكد إن السيرفر شغّال.'}
+  b.disabled=false;b.innerHTML=o};
+
+const ease=p=>1-Math.pow(1-p,3);
+function count(el,to,ms=1700,suffix=''){const t0=performance.now();(function s(t){const p=Math.min(1,(t-t0)/ms);el.textContent=Math.round(to*ease(p))+suffix;if(p<1)requestAnimationFrame(s)})(t0)}
+const fmtM=m=>m>=12?(m/12).toFixed(1)+' سنة':Math.round(m)+' شهر';
+
+function render(d){
+  last=d;$('#labOut').innerHTML='';
+  const res=$('#res');res.style.display='block';
+  $$('#res .rise').forEach((e,i)=>{io.unobserve(e);e.classList.remove('show');if(!e.style.getPropertyValue('--i'))e.style.setProperty('--i',0)});
+  /* gauge: colour follows status, arc animates from empty every run */
+  const g=d.status==='ok'?['#2dd4bf','#4c8dff']:d.status==='warn'?['#f5b942','#fb923c']:['#f87171','#fb7185'];
+  $('.gauge').style.setProperty('--g1',g[0]);$('.gauge').style.setProperty('--g2',g[1]);
+  const arc=$('#arc');arc.style.transition='none';arc.style.strokeDashoffset=314.16;void arc.getBoundingClientRect();
+  arc.style.transition='';requestAnimationFrame(()=>arc.style.strokeDashoffset=314.16*(1-d.score/100));
+  count($('#sc'),d.score,2000);
+  $('#rem').textContent=fmtM(d.remaining_months);$('#until').textContent=d.useful_until;
+  count($('#conf'),d.confidence,1400,'%');$('#age').textContent=d.age_years+' سنة';$('#dev').textContent=(d.device||'')+(d.measured_pct!=null?(' · مقاس فعلي: '+d.measured_pct+'% من الأرقام'):'');
+  $('#notes').innerHTML=d.notes.map(n=>'• '+esc(n)).join('<br>');
+  $('#cards').innerHTML=d.cards.map((c,i)=>`<div class="cd ${c.status} rise" style="--i:${i}"><div style="display:flex;justify-content:space-between"><span style="font-size:24px">${IC[c.key]||''}</span><span class="bd">${LB[c.status]}</span></div>
+  <div style="color:var(--mut);font-size:13px;margin-top:8px">${esc(c.title)}</div><div style="font-weight:800;direction:ltr;text-align:right;word-break:break-word">${esc(c.value)}</div>
+  <div style="color:var(--mut);font-size:12px;margin-top:4px">${esc(c.note)}</div><div class="bar"><i data-w="${c.score}"></i></div><div style="font-size:12px;margin-top:5px;color:var(--k)">${c.score}/100</div></div>`).join('');
+  $('#risks').innerHTML=d.risks.map(r=>`<div class="rk ${r.sev}"><div><b>${esc(r.name)}</b><div style="color:var(--mut);font-size:12px">${esc(r.why)}</div></div>
+  <div class="bar"><i data-w="${Math.min(100,r.months/60*100)}"></i></div>
+  <div style="text-align:left;direction:ltr"><b style="color:var(--k)">${r.months>=12?(r.months/12).toFixed(1)+' سنة':r.months+' شهر'}</b><div style="color:var(--mut);font-size:12px">${r.from} → ${r.to}</div></div></div>`).join('');
+  $('#ev').innerHTML=d.evidence.map(e=>`<div class="ev"><span>${esc(e.k)}</span><span style="direction:ltr">${esc(e.v)}</span><span class="tag ${e.real?'r':'e'}">${e.real?'مقاس':'تقدير'}</span></div>`).join('');
+  mcView(d.mc);draw(d.curve);acts(d.actions);
+  watch(res);
+  /* bars fill when their container scrolls into view */
+  const bo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.querySelectorAll('i[data-w]').forEach(i=>i.style.width=i.dataset.w+'%');bo.unobserve(e.target)}}),{threshold:.2});
+  $$('#cards .cd,#risks .rk').forEach(el=>bo.observe(el));
+  res.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}
+
+/* ── Charts (Chart.js) ── */
+const TT={backgroundColor:'#0f1626',borderColor:'rgba(148,163,184,.3)',borderWidth:1,titleColor:'#e8edf6',bodyColor:'#c4cee2',padding:10,cornerRadius:10,titleFont:{family:'Cairo'},bodyFont:{family:'Cairo'}};
+const AX={ticks:{color:'#8b97ad'},grid:{color:'rgba(148,163,184,.1)'},border:{color:'transparent'}};
+function draw(c){const x=$('#chart').getContext('2d'),g=x.createLinearGradient(0,0,0,330);g.addColorStop(0,'rgba(76,141,255,.35)');g.addColorStop(1,'rgba(76,141,255,0)');
+  const ds=[{label:'Longevity Index',data:c.overall,borderColor:'#4c8dff',backgroundColor:g,fill:true,tension:.35,borderWidth:3,pointRadius:0}];
+  if(c.battery)ds.push({label:'صحة البطارية %',data:c.battery,borderColor:'#2dd4bf',tension:.35,borderWidth:2,pointRadius:0});
+  ds.push({label:'عمر التخزين المتبقي %',data:c.ssd,borderColor:'#f5b942',tension:.35,borderWidth:2,pointRadius:0});
+  ds.push({label:'حد الاستبدال',data:c.months.map(()=>c.threshold),borderColor:'#f87171',borderDash:[8,6],borderWidth:2,pointRadius:0});
+  if(chart)chart.destroy();
+  chart=new Chart(x,{type:'line',data:{labels:c.months.map(m=>'+'+m+' ش'),datasets:ds},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+   animation:reduce?false:{duration:1800,easing:'easeOutCubic',delay:ctx=>ctx.type==='data'?ctx.datasetIndex*220:0},
+   plugins:{legend:{labels:{color:'#c4cee2',font:{family:'Cairo'},usePointStyle:true,boxWidth:8}},tooltip:TT},
+   scales:{x:{...AX,ticks:{...AX.ticks,maxTicksLimit:11}},y:{...AX,min:0,max:100}}}})}
+function mcView(m){
+  if(!m||m.available===false||m.p10==null){$('#p10').textContent='—';$('#p50').textContent='—';$('#p90').textContent='—';$('#pr24').textContent='—';return}
+  $('#p10').textContent=fmtM(m.p10);$('#p50').textContent=fmtM(m.p50);$('#p90').textContent=fmtM(m.p90);$('#pr24').textContent=m.prob24+'%';
+  const h=m.hist,cols=h.x.map(v=>v<m.p10?'rgba(248,113,113,.85)':v>m.p90?'rgba(52,211,153,.85)':'rgba(76,141,255,.85)');
+  if(mcChart)mcChart.destroy();
+  mcChart=new Chart($('#mcChart').getContext('2d'),{type:'bar',data:{labels:h.x.map(v=>v.toFixed(1)),datasets:[{label:'عدد المحاكاة',data:h.y,backgroundColor:cols,borderRadius:4,borderSkipped:false}]},
+   options:{maintainAspectRatio:false,animation:reduce?false:{duration:1500,easing:'easeOutQuart'},plugins:{legend:{display:false},tooltip:{...TT,callbacks:{title:i=>i[0].label+' شهر'}}},
+   scales:{x:{...AX,ticks:{...AX.ticks,maxTicksLimit:10},title:{display:true,text:'العمر المتبقي (شهور)',color:'#8b97ad',font:{family:'Cairo'}}},y:{...AX,beginAtZero:true}}}})}
+
+/* ── Action plan ── */
+function acts(list){let done={};try{done=JSON.parse(localStorage.getItem('llm_done')||'{}')}catch(e){}
+  const P={high:'🔴 أولوية عالية',med:'🟠 متوسطة',low:'🟢 منخفضة'};
+  $('#acts').innerHTML=list.map((a,i)=>`<label class="ck rise ${done[a.id]?'done':''}" style="--i:${i%6}"><input type="checkbox" data-id="${esc(a.id)}" ${done[a.id]?'checked':''}><div><b>${esc(a.title)}</b><div style="color:var(--mut);font-size:12px;margin-top:3px">${esc(a.detail)}</div><div style="font-size:12px;margin-top:3px">${P[a.prio]||''}</div></div></label>`).join('');
+  const up=()=>{const a=$$('#acts input'),n=a.filter(i=>i.checked).length;$('#prog').textContent=n+' / '+a.length;$('#pbar').style.width=(n/a.length*100)+'%'};
+  $$('#acts input').forEach(i=>i.onchange=()=>{i.closest('.ck').classList.toggle('done',i.checked);done[i.dataset.id]=i.checked;try{localStorage.setItem('llm_done',JSON.stringify(done))}catch(e){}up()});up()}
+
+/* ── Python data lab: Pandas tables + Matplotlib charts from the server ── */
+const post=(p)=>fetch(API+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(last)});
+const table=(cols,rows)=>`<div class="tw"><table><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[2]?c[2](r[c[0]]):esc(r[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const stat=s=>`<span class="tag ${s==='ok'?'r':s==='warn'?'e':''}" style="${s==='crit'?'background:rgba(248,113,113,.14);color:var(--crit)':''}">${LB[s]||esc(s)}</span>`;
+function labView(d){
+  const t=d.tables,names={count:'count',mean:'mean',std:'std',min:'min','10%':'P10','50%':'P50 (median)','90%':'P90',max:'max'};
+  const tabs={components:table([['title','المكوّن'],['value','القيمة'],['score','Score'],['status','الحالة',stat],['note','ملاحظة']],t.components),
+   risks:table([['name','العطل المتوقع'],['months','شهور'],['years','سنين'],['from','من'],['to','إلى'],['sev','الخطورة',stat]],t.risks),
+   stats:table([['k','الإحصائية'],['v','القيمة (شهور)']],Object.entries(t.stats).filter(([k])=>names[k]).map(([k,v])=>({k:names[k],v})))};
+  $('#labOut').innerHTML=`<div class="tabs" role="tablist">${[['components','المكوّنات'],['risks','الأعطال المتوقعة'],['stats','إحصاءات المحاكاة']].map((x,i)=>`<button class="tab ${i?'':'on'}" data-t="${x[0]}">${x[1]}</button>`).join('')}</div><div id="tbl" class="ltr" style="direction:rtl">${tabs.components}</div>
+  <p style="color:var(--mut);font-size:12px;margin:10px 0 18px">نسبة الأرقام المقاسة فعليًا: <b style="color:var(--ok)">${d.measured_pct}%</b></p>
+  <div class="imgs">${['degradation','components','montecarlo','risks'].map((k,i)=>`<img style="--i:${i}" alt="${k}" src="data:image/png;base64,${d.charts[k]}">`).join('')}</div>`;
+  $$('#labOut .tab').forEach(b=>b.onclick=()=>{$$('#labOut .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#tbl').innerHTML=tabs[b.dataset.t]})}
+$('#labBtn').onclick=async()=>{if(!last)return;const b=$('#labBtn'),o=b.innerHTML;b.disabled=true;b.innerHTML='جارٍ التوليد<span class="sp"></span>';
+  try{const r=await post('/api/report');if(!r.ok)throw 0;labView(await r.json())}catch(e){$('#labOut').innerHTML='<p style="color:var(--crit);margin-top:12px">تعذّر توليد التقرير. تأكد إن السيرفر شغّال وإن numpy/pandas/matplotlib متثبتين.</p>'}
+  b.disabled=false;b.innerHTML=o};
+$('#zipBtn').onclick=async()=>{if(!last)return;const b=$('#zipBtn');b.disabled=true;
+  try{const r=await post('/api/report.zip');if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=u;a.download='laptop-longevity-report.zip';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  catch(e){$('#labOut').innerHTML='<p style="color:var(--crit);margin-top:12px">تعذّر تحميل التقرير.</p>'}
+  b.disabled=false};
+</script>
+</body>
+</html>
