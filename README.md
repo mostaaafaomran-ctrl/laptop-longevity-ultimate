@@ -79,12 +79,11 @@ Tick "use local readings" to merge psutil/WMI values from the machine running th
 
 ## Deploy on Vercel
 
-This version is Vercel-ready (`api/index.py` wraps the FastAPI app with Mangum, `vercel.json` rewrites all routes to it, `.python-version` pins Python 3.12):
+This project is meant to run locally: it measures the machine it runs on, so the numbers only mean something on the laptop you run it on.
 
-```bash
-vercel --prod
-```
-Or import the folder as a GitHub repo in the Vercel dashboard. No extra configuration is needed.
+The repo does include a Vercel entrypoint (`api/index.py` wraps the FastAPI app with Mangum, `vercel.json` rewrites all routes to it, `.python-version` pins Python 3.12), but a hosted deploy does not serve the page as it stands: every request is rewritten into the Python function, so `index.html` is never served and the site answers 404 on every path. `index.html` also calls `http://127.0.0.1:8000`, and the scan endpoints read the specs of whatever machine runs the backend, so a hosted copy cannot read the visitor's hardware even if the page were served.
+
+To demo it, run it locally (`python app.py`, see Run above) and open http://127.0.0.1:8000.
 
 ## How to demo it to the instructor
 
