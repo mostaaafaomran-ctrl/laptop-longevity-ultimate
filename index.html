@@ -230,7 +230,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-he
 </main>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const API=(location.protocol.startsWith('http')&&location.port==='8000')?'':'http://127.0.0.1:8000';
+const API=(location.protocol==='file:')?'http://127.0.0.1:8000':(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?(location.port==='8000'?'':'http://127.0.0.1:8000'):'');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COL={ok:'#34d399',warn:'#f5b942',crit:'#f87171'},LB={ok:'ممتاز',warn:'تحذير',crit:'حرج'};
 const IC={cpu:'🧠',gpu:'🎮',ram:'💾',battery:'🔋',ssd:'🗄️',thermal:'🌡️'};
