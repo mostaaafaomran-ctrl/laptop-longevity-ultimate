@@ -38,6 +38,11 @@ except ImportError:
     psutil = None
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+# True when this process runs on a shared host (Vercel / Lambda) instead of the
+# user's own laptop. Then psutil/WMI describe the SERVER, so the API must never
+# present those numbers as the visitor's hardware.
+HOSTED = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+              or os.path.isdir("/var/task"))
 app = FastAPI(title="Laptop Longevity Master")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -307,6 +312,48 @@ def local_specs() -> dict:
             pass
         out["battery"] = bat
     except Exception:
+        pass
+    return out
+
+
+def client_spec(cores=None, ram_gb=None, gpu=None, platform_name=None,
+                battery_pct=None, plugged=None) -> dict:
+    """Specs the visitor's BROWSER reports about the visitor's own machine.
+
+    Used in hosted mode, where local_specs() would describe the server. Only
+    values the browser really exposes; nothing is invented. The browser cannot
+    report battery design/full capacity, drive wear or temperatures, so those
+    stay absent and the engine marks them as estimates.
+    """
+    out = {}
+    try:
+        if cores not in (None, ""):
+            c = int(float(cores))
+            if 1 <= c <= 256:
+                out["cores"] = c
+    except (TypeError, ValueError):
+        pass
+    try:
+        if ram_gb not in (None, ""):
+            r = float(ram_gb)
+            if 0 < r <= 1024:
+                out["ram_gb"] = round(r, 1)
+    except (TypeError, ValueError):
+        pass
+    gpu = (gpu or "").strip()[:120]
+    if gpu:
+        out["gpus"] = [gpu]
+        out["vram_gb"] = 0
+    pn = (platform_name or "").strip()[:80]
+    if pn:
+        out["os"] = pn
+    try:
+        if battery_pct not in (None, ""):
+            bp = float(battery_pct)
+            if 0 <= bp <= 100:
+                out["live"] = {"battery_percent": round(bp, 1),
+                               "plugged": str(plugged) == "1"}
+    except (TypeError, ValueError):
         pass
     return out
 
@@ -663,7 +710,11 @@ async def api_report_zip(request: Request):
 
 @app.get("/api/local")
 def api_local():
-    return local_specs()
+    spec = local_specs()
+    spec["hosted"] = HOSTED
+    if HOSTED:  # the server's own live load is not the visitor's machine
+        spec.pop("live", None)
+    return spec
 
 
 @app.get("/api/demo-analysis")
@@ -691,14 +742,19 @@ async def analyze(battery: Optional[UploadFile] = File(None), dxdiag: Optional[U
                   age_years: str = Form(""), hours: str = Form(""), habit: str = Form("normal"),
                   storage: str = Form("ssd"), free: str = Form(""), tbw: str = Form(""),
                   written: str = Form(""), cycles: str = Form(""), dust: str = Form("normal"),
-                  paste_age_years: str = Form(""), use_local: str = Form("")):
+                  paste_age_years: str = Form(""), use_local: str = Form(""),
+                  client_cores: str = Form(""), client_ram_gb: str = Form(""), client_gpu: str = Form(""),
+                  client_platform: str = Form(""), client_battery_pct: str = Form(""),
+                  client_plugged: str = Form("")):
     bat, spec = None, {}
     if battery and battery.filename:
         bat = parse_battery_report(decode(await battery.read()))
     if dxdiag and dxdiag.filename:
         spec = parse_dxdiag(decode(await dxdiag.read()))
     if use_local:
-        loc = local_specs()
+        # Hosted: only what the browser reported. Local: the real machine.
+        loc = (client_spec(client_cores, client_ram_gb, client_gpu, client_platform,
+                           client_battery_pct, client_plugged) if HOSTED else local_specs())
         lb = loc.pop("battery", None)
         for k, v in loc.items():
             if not spec.get(k):
@@ -711,7 +767,11 @@ async def analyze(battery: Optional[UploadFile] = File(None), dxdiag: Optional[U
          "free": fl(free) if fl(free) is not None else spec.get("free_pct"), "tbw": fl(tbw),
          "written": fl(written), "cycles": fl(cycles), "dust": dust if dust in ("low", "normal", "high") else "normal",
          "paste_age_years": fl(paste_age_years)}
-    return analyze_core(bat, spec, p)
+    res = analyze_core(bat, spec, p)
+    if HOSTED and use_local:
+        res["notes"].append("النسخة الأونلاين: المواصفات جاية من المتصفح، وسعة البطارية وحالة القرص "
+                            "والحرارة محتاجين battery-report.html و dxdiag.txt أو تشغيل app.py محليًا.")
+    return res
 
 
 PS_SCRIPT = r"""
@@ -817,9 +877,22 @@ def collect_windows():
 @app.post("/api/scan")
 async def scan(age_years: str = Form(""), hours: str = Form(""), habit: str = Form("normal"),
                dust: str = Form("normal"), paste_age_years: str = Form(""), tbw: str = Form(""),
-               written: str = Form(""), cycles: str = Form(""), free: str = Form("")):
+               written: str = Form(""), cycles: str = Form(""), free: str = Form(""),
+               client_cores: str = Form(""), client_ram_gb: str = Form(""), client_gpu: str = Form(""),
+               client_platform: str = Form(""), client_battery_pct: str = Form(""),
+               client_plugged: str = Form("")):
     extra = []
-    if platform.system() == "Windows":
+    if HOSTED:
+        # Never analyse the server's own hardware: use what the browser reports.
+        spec = client_spec(client_cores, client_ram_gb, client_gpu, client_platform,
+                           client_battery_pct, client_plugged)
+        bat = None
+        extra.append("إنت فاتح النسخة الأونلاين: السيرفر بيشوف بيانات السيرفر مش لابتوبك، "
+                     "فالأرقام هنا جاية من المتصفح (أنوية المعالج، الرامات، كارت الشاشة، نسبة البطارية). "
+                     "المتصفح مش بيوصّل سعة البطارية أو Wear القرص أو الحرارة. "
+                     "للفحص الكامل: شغّل python app.py على اللابتوب، أو ارفع battery-report.html "
+                     "و dxdiag.txt من الإعدادات المتقدمة.")
+    elif platform.system() == "Windows":
         bat, spec = await run_in_threadpool(collect_windows)
     else:
         spec = local_specs()
@@ -834,8 +907,11 @@ async def scan(age_years: str = Form(""), hours: str = Form(""), habit: str = Fo
          "tbw": fl(tbw), "written": fl(written), "cycles": fl(cycles), "paste_age_years": fl(paste_age_years)}
     res = analyze_core(bat, spec, p)
     res["notes"] += extra
-    if not (bat and bat.get("design")):
+    if not (bat and bat.get("design")) and not HOSTED:
         res["notes"].append("لم يتم العثور على بطارية (جهاز مكتبي؟) أو الفحص محتاج صلاحيات Administrator.")
+    if HOSTED and p.get("free") is None:
+        res["notes"].append("مساحة التخزين الفاضية مش مقروءة من المتصفح: اكتب النسبة في «إعدادات "
+                            "متقدمة» عشان تقدير الكتابة على القرص يبقى أدق.")
     if platform.system() == "Windows" and dk.get("wear") is None:
         res["notes"].append("قراءة Wear للقرص غير متاحة: شغّل السيرفر كـ Administrator لنتيجة أدق.")
     return res
