@@ -142,9 +142,6 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-he
   <p class="rise" style="--i:2">الـ Agent المحلي بيقرا بيانات جهازك (البطارية، حالة القرص، المعالج، الرامات، الـ BIOS) ويحلّلها بنماذج هندسية ومحاكاة Monte-Carlo، ويوضّح لك أي رقم مقاس فعلًا وأي رقم تقدير.</p>
   <div class="rise" style="--i:3"><button class="cta" id="scan">⚡ افحص جهازي الآن</button> <button class="btn" id="demo" style="margin-inline-start:10px">🧪 عرض تحليل تجريبي</button><div id="phase" aria-live="polite"></div>
   <button class="link" id="tg">إعدادات متقدمة / رفع ملفات يدويًا ▾</button></div>
-  <div id="hostedNote" style="display:none;margin-top:16px;padding:13px 15px;border:1px solid rgba(245,185,66,.45);background:rgba(245,185,66,.10);border-radius:14px;font-size:13.5px;line-height:2;text-align:right">
-    <b>إنت فاتح النسخة الأونلاين.</b> السيرفر مش شايف لابتوبك، فالمتصفح هو اللي بيقول مواصفات جهازك (أنوية المعالج، الرامات، كارت الشاشة، ونسبة البطارية). سعة البطارية وحالة القرص والحرارة المتصفح مش بيوصلهم. للفحص الكامل: شغّل <code>python app.py</code> على اللابتوب، أو ارفع <code>battery-report.html</code> و <code>dxdiag.txt</code> من «إعدادات متقدمة».
-  </div>
   <div id="adv" class="g">
     <div class="grid g2" style="margin-bottom:14px">
       <label class="drop" id="dz-battery"><input type="file" hidden accept=".html,.htm"><i>🔋</i><b>battery-report.html</b><span data-t>اسحب الملف أو اضغط</span></label>
@@ -152,7 +149,6 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-he
     </div>
     <div class="grid g4" id="form">
       <label class="f">عمر الجهاز (سنين)<input name="age_years" type="number" step="0.1" min="0" placeholder="من BIOS تلقائيًا"></label>
-      <label class="f">الرامات (GB)<input name="client_ram_gb" type="number" step="1" min="1" placeholder="من المتصفح تلقائيًا"></label>
       <label class="f">ساعات التشغيل يوميًا<input name="hours" type="number" step="0.5" min="1" max="24" placeholder="6"></label>
       <label class="f">عادة الشحن<select name="habit"><option value="normal">عادي</option><option value="always_plugged">متوصل دايمًا</option><option value="careful">بحافظ عليه (20-80%)</option></select></label>
       <label class="f">الغبار/التهوية<select name="dust"><option value="normal">عادي</option><option value="low">نضيف</option><option value="high">كتير غبار</option></select></label>
@@ -234,7 +230,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-he
 </main>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const API=(location.protocol==='file:')?'http://127.0.0.1:8000':(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?(location.port==='8000'?'':'http://127.0.0.1:8000'):'');
+const API=(location.protocol.startsWith('http')&&location.port==='8000')?'':'http://127.0.0.1:8000';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COL={ok:'#34d399',warn:'#f5b942',crit:'#f87171'},LB={ok:'ممتاز',warn:'تحذير',crit:'حرج'};
 const IC={cpu:'🧠',gpu:'🎮',ram:'💾',battery:'🔋',ssd:'🗄️',thermal:'🌡️'};
@@ -246,16 +242,7 @@ const watch=(root=document)=>root.querySelectorAll('.rise:not(.show)').forEach(e
 watch();
 
 /* ── Agent status ── */
-let HOSTED=false;
-function hostedMode(){
-  HOSTED=true;
-  const n=$('#hostedNote');if(n)n.style.display='block';
-  const s=$('#scan');if(s){s.innerHTML='⚡ افحص جهازي (من المتصفح)';s.dataset.l=s.innerHTML}
-  const fr=$('#form [name=free]');if(fr)fr.placeholder='اكتبها (المتصفح مش بيقيسها)';
-  const ram=$('#form [name=client_ram_gb]');
-  if(ram&&navigator.deviceMemory){ram.value=navigator.deviceMemory;ram.placeholder='من المتصفح (بحد أقصى 8) — عدّلها لو الرامات أكتر'}
-}
-fetch(API+'/api/local').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{$('#dot').classList.add('on');$('#st').textContent='Agent متصل';if(d&&d.hosted)hostedMode()}).catch(()=>{$('#st').textContent='Agent غير متصل: شغّل python app.py'});
+fetch(API+'/api/local').then(r=>{if(!r.ok)throw 0;$('#dot').classList.add('on');$('#st').textContent='Agent متصل'}).catch(()=>{$('#st').textContent='Agent غير متصل: شغّل python app.py'});
 $('#tg').onclick=()=>$('#adv').classList.toggle('open');
 
 /* ── File drop zones ── */
@@ -271,18 +258,10 @@ const files={battery:null,dxdiag:null};
 let last=null,chart,mcChart,phaseT;
 const PHASES=['قراءة المعالج والرامات…','فحص حالة القرص (SMART)…','توليد تقرير البطارية…','تشغيل نموذج التحليل…','محاكاة Monte-Carlo…'];
 function phases(on){clearInterval(phaseT);const el=$('#phase');if(!on){el.textContent='';return}let i=0;el.textContent=PHASES[0];phaseT=setInterval(()=>{i=Math.min(i+1,PHASES.length-1);el.textContent=PHASES[i]},2600)}
-/* What the browser can honestly report about THIS machine (hosted mode only) */
-async function browserSpecs(fd){
-  try{if(navigator.hardwareConcurrency&&!fd.has('client_cores'))fd.append('client_cores',String(navigator.hardwareConcurrency))}catch(e){}
-  try{const c=document.createElement('canvas'),gl=c.getContext('webgl')||c.getContext('experimental-webgl'),dbg=gl&&gl.getExtension('WEBGL_debug_renderer_info');if(dbg)fd.append('client_gpu',String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)).slice(0,120))}catch(e){}
-  try{fd.append('client_platform',(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'')}catch(e){}
-  try{if(navigator.getBattery){const b=await navigator.getBattery();fd.append('client_battery_pct',String(Math.round(b.level*100)));fd.append('client_plugged',b.charging?'1':'0')}}catch(e){}
-}
 async function run(path,withFiles,btn,label){
   $('#err').textContent='';const fd=new FormData();
   $$('#form [name]').forEach(e=>{if(e.type==='checkbox'){if(e.checked)fd.append(e.name,'1')}else fd.append(e.name,e.value)});
   if(withFiles){if(files.battery)fd.append('battery',files.battery);if(files.dxdiag)fd.append('dxdiag',files.dxdiag)}
-  if(HOSTED&&path==='/api/scan')await browserSpecs(fd);
   btn.disabled=true;btn.innerHTML=label+'<span class="sp"></span>';phases(true);
   try{let r;try{r=await fetch(API+path,{method:'POST',body:fd})}catch(_){throw new Error('السيرفر مش شغّال. شغّل python app.py في فولدر المشروع وسيبه مفتوح.')}
     if(!r.ok)throw new Error('خطأ من السيرفر ('+r.status+')');render(await r.json())}
